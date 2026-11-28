@@ -34,3 +34,5 @@ go.work.sum
 
 #My additions
 docs/
+bin/
+*.aof

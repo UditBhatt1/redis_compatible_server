@@ -27,14 +27,14 @@ func HandleConnection(conn net.Conn, requests chan<- Request) {
 			case errors.Is(err, io.ErrUnexpectedEOF):
 				log.Println("connection interrupted mid-command:", err)
 			case errors.As(err, &pe):
-				conn.Write([]byte("-ERR " + pe.Error() + "\r\n"))
+				conn.Write([]byte(ErrorReply("ERR " + pe.Error())))
 			default:
 				log.Println("read error:", err)
 			}
 			return
 		}
 
-		if strings.EqualFold(command.Name, "QUIT") {
+		if strings.EqualFold(command.Name, "QUIT") || strings.EqualFold(command.Name, "EXIT") {
 			conn.Write([]byte("+OK\r\n"))
 			return
 		}
@@ -55,6 +55,7 @@ func HandleConnection(conn net.Conn, requests chan<- Request) {
 func TcpListener() {
 
 	listener, err := net.Listen("tcp", ":8090")
+	path := "appendonly.aof"
 	if err != nil {
 		log.Fatal("Error listening:", err)
 	}
@@ -63,9 +64,20 @@ func TcpListener() {
 	log.Println("Tcp server started at port 8090")
 
 	store := NewStore()
+	if err = Replay(path, store); err != nil {
+
+		log.Fatal(err)
+
+	}
+
+	aof, err := OpenAOF(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer aof.Close()
 	requests := make(chan Request, 100)
 
-	go RunOwner(requests, store)
+	go RunOwner(aof, requests, store)
 
 	for {
 

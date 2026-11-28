@@ -14,7 +14,7 @@ func TestOwner(t *testing.T) {
 	defer close(requests)
 
 	reply := make(chan string, 1)
-	go server.RunOwner(requests, store)
+	go server.RunOwner(nil, requests, store)
 
 	requests <- server.Request{Cmd: cmd, ReplyCh: reply}
 	select {
